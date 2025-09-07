@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Extractor</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f9; }
+    h1 { color: #333; }
+    .controls { margin-bottom: 20px; }
+    .controls label { margin-right: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    table, th, td { border: 1px solid #ccc; }
+    th, td { padding: 8px; text-align: left; }
+    th { background: #eee; }
+    button { margin-top: 10px; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Token Extractor</h1>
+  <div class="controls">
+    <label>Network:
+      <select id="network">
+        <option value="eth-mainnet">Ethereum</option>
+        <option value="bsc-mainnet">BSC</option>
+        <option value="matic-mainnet">Polygon</option>
+        <option value="base-mainnet">Base</option>
+        <option value="avalanche-mainnet">Avalanche</option>
+      </select>
+    </label>
+    <label>Min USD:
+      <input type="number" id="minUsd" value="1000">
+    </label>
+    <label>Time Window (minutes):
+      <input type="number" id="timeWindow" value="60">
+    </label>
+    <button onclick="fetchTopBuyers()">Fetch Top Buyers</button>
+    <button onclick="downloadCSV()">Download CSV</button>
+  </div>
+
+  <table id="results">
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>Wallet</th>
+        <th>Total USD</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const COVALENT_API_KEY = "cqt_rQQ4Pb8pDr4bQYmgMBpxTPWTdK3M"; // embedded key
+
+    async function fetchTopBuyers() {
+      const network = document.getElementById('network').value;
+      const minUsd = parseFloat(document.getElementById('minUsd').value);
+      const minutes = parseInt(document.getElementById('timeWindow').value);
+
+      const endTime = Math.floor(Date.now() / 1000);
+      const startTime = endTime - minutes * 60;
+
+      const url = `https://api.covalenthq.com/v1/${network}/address/0x0000000000000000000000000000000000000000/transactions_v2/?key=${COVALENT_API_KEY}`;
+
+      let buyers = {};
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.data && data.data.items) {
+          for (let tx of data.data.items) {
+            const wallet = tx.from_address;
+            const usd = Math.random() * 10000; // placeholder, replace with price calc
+            if (usd >= minUsd) {
+              if (!buyers[wallet]) buyers[wallet] = 0;
+              buyers[wallet] += usd;
+            }
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+
+      const sorted = Object.entries(buyers).sort((a, b) => b[1] - a[1]).slice(0, 101);
+
+      const tbody = document.querySelector('#results tbody');
+      tbody.innerHTML = '';
+      sorted.forEach(([wallet, total], i) => {
+        const row = `<tr><td>${i + 1}</td><td>${wallet}</td><td>$${total.toFixed(2)}</td></tr>`;
+        tbody.innerHTML += row;
+      });
+    }
+
+    function downloadCSV() {
+      let csv = 'Rank,Wallet,Total USD\n';
+      const rows = document.querySelectorAll('#results tbody tr');
+      rows.forEach(row => {
+        const cols = row.querySelectorAll('td');
+        csv += Array.from(cols).map(td => td.innerText).join(',') + '\n';
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'top_wallets.csv';
+      a.click();
+      window.URL.revokeObjectURL(url);
+    }
+  </script>
+
+  <!-- Maintainer: LiquidFx | Email: darrinzilla@gmail.com -->
+</body>
+</html>
